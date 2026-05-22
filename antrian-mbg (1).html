@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sistem Antrian MBG</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HEADER -->
+  <div class="hdr">
+    <div class="hdr-title">
+      <i class="ti ti-soup"></i>
+      Sistem Antrian MBG
+    </div>
+    <div class="hdr-right">
+      <span class="ping">⁕</span>
+      <span class="hdr-user" id="hdr-user" style="display:none"></span>
+      <button class="logout-btn" id="logout-btn" style="display:none" onclick="doLogout()">
+        <i class="ti ti-logout"></i> Keluar
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== LOGIN PAGE ==================== -->
+  <div class="page active" id="pg-login">
+    <div class="login-wrap">
+      <div class="login-card" id="login-card">
+
+        <div class="login-logo">
+          <i class="ti ti-soup"></i>
+          <h2>Makanan Bergizi Gratis</h2>
+          <p>Sistem Antrian Digital Sekolah</p>
+        </div>
+
+        <div class="role-grid">
+          <div class="role-card" id="role-petugas" onclick="selectRole('petugas')">
+            <i class="ti ti-clipboard-list"></i>
+            <span>Petugas</span>
+            <small>Kelola antrian</small>
+          </div>
+          <div class="role-card" id="role-siswa" onclick="selectRole('siswa')">
+            <i class="ti ti-user-circle"></i>
+            <span>Siswa</span>
+            <small>Lihat notifikasi</small>
+          </div>
+        </div>
+
+        <!-- Password field (khusus petugas) -->
+        <div class="field-wrap" id="pw-field">
+          <label><i class="ti ti-lock" style="font-size:13px;
+vertical-align:-1px"></i> Password Petugas</label>
+          <div class="pw-wrap">
+            <input type="password" id="pw-input" placeholder="Masukkan password"
+              onkeydown="if(event.key==='Enter') doLogin()">
+            <button class="pw-toggle" onclick="togglePw()" type="button" aria-label="Tampilkan/sembunyikan password">
+              <i class="ti ti-eye" id="pw-eye"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Pilih kelas (khusus siswa) -->
+        <div class="field-wrap" id="class-field">
+          <label>Pilih kelasmu:</label>
+          <select id="class-select"></select>
+        </div>
+
+        <div class="error-msg" id="error-msg">
+          <i class="ti ti-alert-circle"></i>
+          <span id="error-text">Password salah. Coba lagi.</span>
+        </div>
+
+        <button class="login-btn" id="login-btn" disabled onclick="doLogin()">
+          Pilih peran terlebih dahulu
+        </button>
+
+        <p class="pw-hint" id="pw-hint">Hubungi admin sekolah jika lupa password.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PETUGAS PAGE ==================== -->
+  <div class="page" id="pg-petugas">
+    <div class="p-body">
+
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="sv" id="stat-total">0</div>
+          <div class="sl">Sudah dipanggil</div>
+        </div>
+        <div class="stat-card">
+          <div class="sv" id="stat-remain">0</div>
+          <div class="sl">Belum dipanggil</div>
+        </div>
+      </div>
+
+      <!-- Banner kelas yang sedang aktif dipanggil -->
+      <div id="active-banners"></div>
+
+      <!-- Grid kelas per tingkat -->
+      <div id="tingkat-sections"></div>
+
+      <div class="divider"></div>
+
+      <div class="sec-label">Sudah dipanggil</div>
+      <div id="called-container">
+        <div class="empty-st">
+          <i class="ti ti-checkbox"></i>
+          Belum ada kelas dipanggil
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ==================== SISWA PAGE ==================== -->
+  <div class="page" id="pg-siswa">
+    <div class="s-body">
+
+      <div class="s-class-hero">
+        <i class="ti ti-school"></i>
+        <div>
+          <div class="sh-label">Kelas kamu</div>
+          <div class="sh-class" id="sh-class-name">—</div>
+        </div>
+      </div>
+
+      <div class="notif-box waiting" id="notif-box">
+        <i class="ti ti-bell-ringing"></i>
+        <p>Menunggu panggilan antrian MBG...</p>
+        <p style="font-size:11px;
+margin-top:4px">Kamu akan diberitahu saat giliran kelasmu</p>
+      </div>
+
+      <div class="sec-label">Riwayat panggilan hari ini</div>
+      <div id="siswa-history">
+        <div class="empty-st" style="padding:12px 0">
+          <i class="ti ti-history"></i>
+          Belum ada panggilan
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+
+<script>
+
+  let lagu = new Audio('lagu.mp3');
+
+  // ============================================================
+  // DATA
+  // ============================================================
+  const KELAS = [
+
+  // KELAS 10
+
+    { id: 'X PPLG 1',  label: 'X PPLG 1',  tingkat: 10 },
+    { id: 'X PPLG 2',  label: 'X PPLG 2',  tingkat: 10 },
+    { id: 'X TJKT 1',  label: 'X TJKT 1',  tingkat: 10 },
+    { id: 'X TJKT 2',  label: 'X TJKT 2',  tingkat: 10 },
+    { id: 'X MPLB 1',  label: 'X MPLB 1',  tingkat: 10 },
+    { id: 'X MPLB 2',  label: 'X MPLB 2',  tingkat: 10 },
+    { id: 'X AKL 1',  label: 'X AKL 1',  tingkat: 10 },
+    { id: 'X AKL 2',  label: 'X AKL 2',  tingkat: 10 },
+    { id: 'X AKL 3',  label: 'X AKL 3',  tingkat: 10 },
+    { id: 'X PH 1',  label: 'X PH 1',  tingkat: 10 },
+    { id: 'X PH 2',  label: 'X PH 2',  tingkat: 10 },
+    { id: 'X PH 3',  label: 'X PH 3',  tingkat: 10 },
+    { id: 'X KL',  label: 'X KL',  tingkat: 10 },
+    { id: 'X ULW 1',  label: 'X ULW 1',  tingkat: 10 },
+    { id: 'X ULW 2',  label: 'X ULW 2',  tingkat: 10 },
+    { id: 'X DKV 1',  label: 'X DKV 1',  tingkat: 10 },
+    { id: 'X DKV 2',  label: 'X DKV 2',  tingkat: 10 },
+    { id: 'X SP',  label: 'X SP',  tingkat: 10 },
+    { id: 'X BCF 1',  label: 'X BCF 1',  tingkat: 10 },
+    { id: 'X BCF 2',  label: 'X BCF 2',  tingkat: 10 },
+    { id: 'X PM 1',  label: 'X PM 1',  tingkat: 10 },
+    { id: 'X PM 2',  label: 'X PM 2',  tingkat: 10 },
+
+  // KELAS 11
+
+    { id: 'XI PPLG 1',  label: 'XI PPLG 1',  tingkat: 11 },
+    { id: 'XI PPLG 2',  label: 'XI PPLG 2',  tingkat: 11 },
+    { id: 'XI TJKT 1',  label: 'XI TJKT 1',  tingkat: 11 },
+    { id: 'XI TJKT 2',  label: 'XI TJKT 2',  tingkat: 11 },
+    { id: 'XI MPLB 1',  label: 'XI MPLB 1',  tingkat: 11 },
+    { id: 'XI MPLB 2',  label: 'XI MPLB 2',  tingkat: 11 },
+    { id: 'XI AKL 1',  label: 'XI AKL 1',  tingkat: 11 },
+    { id: 'XI AKL 2',  label: 'XI AKL 2',  tingkat: 11 },
+    { id: 'XI AKL 3',  label: 'XI AKL 3',  tingkat: 11 },
+    { id: 'XI PH 1',  label: 'XI PH 1',  tingkat: 11 },
+    { id: 'XI PH 2',  label: 'XI PH 2',  tingkat: 11 },
+    { id: 'XI PH 3',  label: 'XI PH 3',  tingkat: 11 },
+    { id: 'XI KL',  label: 'XI KL',  tingkat: 11 },
+    { id: 'XI DKV 1',  label: 'XI DKV 1',  tingkat: 11 },
+    { id: 'XI DKV 2',  label: 'XI DKV 2',  tingkat: 11 },
+    { id: 'XI SP',  label: 'XI SP',  tingkat: 11 },
+    { id: 'XI BCF 1',  label: 'XI BCF 1',  tingkat: 11 },
+    { id: 'XI BCF 2',  label: 'XI BCF 2',  tingkat: 11 },
+    { id: 'XI PM 1',  label: 'XI PM 1',  tingkat: 11 },
+    { id: 'XI PM 2',  label: 'XI PM 2',  tingkat: 11 },
+  ];
+
+
+  // Ganti password di sini
+  const CORRECT_PW = 'embegeh';
+
+
+  let calledClasses = [];
+          // kelas yang sudah selesai dipanggil
+  let activeCalls   = { 10: null, 11: null };
+ // kelas yang sedang dipanggil per tingkat
+  let currentRole   = null;
+
+  let currentClass  = null;
+
+  let failCount     = 0;
+
+
+  // ============================================================
+  // INIT — isi dropdown kelas
+  // ============================================================
+  const selEl = document.getElementById('class-select');
+
+  KELAS.forEach(k => {
+    const o = document.createElement('option');
+
+    o.value = k.id;
+
+    o.textContent = k.label;
+
+    selEl.appendChild(o);
+
+  });
+
+
+  // ============================================================
+  // LOGIN
+  // ============================================================
+  function selectRole(r) {
+    currentRole = r;
+
+    document.getElementById('role-petugas').classList.toggle('selected', r === 'petugas');
+
+    document.getElementById('role-siswa').classList.toggle('selected', r === 'siswa');
+
+    document.getElementById('pw-field').style.display    = r === 'petugas' ? 'block' : 'none';
+
+    document.getElementById('class-field').style.display = r === 'siswa'   ? 'block' : 'none';
+
+    document.getElementById('pw-hint').style.display     = r === 'petugas' ? 'block' : 'none';
+
+    document.getElementById('error-msg').classList.remove('show');
+
+
+    if (r === 'petugas') {
+      document.getElementById('pw-input').value = '';
+
+      setTimeout(() => document.getElementById('pw-input').focus(), 50);
+
+    }
+
+    const btn = document.getElementById('login-btn');
+
+    btn.disabled = false;
+
+    btn.textContent = r === 'petugas' ? 'Masuk sebagai Petugas' : 'Masuk sebagai Siswa';
+
+  }
+
+  function togglePw() {
+    const inp = document.getElementById('pw-input');
+
+    const eye = document.getElementById('pw-eye');
+
+    const show = inp.type === 'password';
+
+    inp.type = show ? 'text' : 'password';
+
+    eye.className = show ? 'ti ti-eye-off' : 'ti ti-eye';
+
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('error-msg');
+
+    document.getElementById('error-text').textContent = msg;
+
+    el.classList.add('show');
+
+    const card = document.getElementById('login-card');
+
+    card.classList.remove('shake');
+
+    void card.offsetWidth;
+ // reflow untuk reset animasi
+    card.classList.add('shake');
+
+  }
+
+  function doLogin() {
+    if (!currentRole) return;
+
+
+    if (currentRole === 'petugas') {
+      const pw = document.getElementById('pw-input').value;
+
+      if (!pw) { showError('Password tidak boleh kosong.');
+ return;
+ }
+      if (pw !== CORRECT_PW) {
+        failCount++;
+
+        const sisa = 5 - failCount;
+
+        if (sisa > 0) {
+          showError('Password salah. ' + sisa + ' kesempatan tersisa.');
+
+        } else {
+          showError('Terlalu banyak percobaan. Hubungi admin sekolah.');
+
+          document.getElementById('login-btn').disabled = true;
+
+        }
+        return;
+
+      }
+      failCount = 0;
+
+    } else {
+      currentClass = document.getElementById('class-select').value;
+
+    }
+
+    // Login berhasil
+    document.getElementById('hdr-user').style.display = 'inline';
+
+    document.getElementById('logout-btn').style.display = 'flex';
+
+    document.getElementById('hdr-user').textContent =
+      currentRole === 'petugas'
+        ? 'Petugas'
+        : 'Kelas ' + KELAS.find(k => k.id === currentClass)?.label;
+
+
+    showPage(currentRole === 'petugas' ? 'petugas' : 'siswa');
+
+    if (currentRole === 'petugas') renderPetugas();
+
+    else renderSiswa();
+
+  }
+
+  function doLogout() {
+    currentRole = null;
+ currentClass = null;
+ failCount = 0;
+
+    document.getElementById('hdr-user').style.display = 'none';
+
+    document.getElementById('logout-btn').style.display = 'none';
+
+    document.getElementById('role-petugas').classList.remove('selected');
+
+    document.getElementById('role-siswa').classList.remove('selected');
+
+    document.getElementById('pw-field').style.display = 'none';
+
+    document.getElementById('class-field').style.display = 'none';
+
+    document.getElementById('pw-input').value = '';
+
+    document.getElementById('error-msg').classList.remove('show');
+
+    document.getElementById('pw-hint').style.display = 'none';
+
+    const btn = document.getElementById('login-btn');
+
+    btn.disabled = true;
+
+    btn.textContent = 'Pilih peran terlebih dahulu';
+
+    showPage('login');
+
+  }
+
+  function showPage(p) {
+    document.querySelectorAll('.page').forEach(x => x.classList.remove('active'));
+
+    document.getElementById('pg-' + p).classList.add('active');
+
+  }
+
+  // ============================================================
+  // PETUGAS — logika antrian
+  // ============================================================
+  function getTime() {
+    return new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+
+  }
+
+  function callClass(id) {
+    const k = KELAS.find(x => x.id === id);
+
+    if (!k) return;
+
+    if (calledClasses.find(c => c.id === id)) return;
+  // sudah dipanggil
+    if (activeCalls[k.tingkat]) return;
+                 // tingkat sedang sibuk
+    activeCalls[k.tingkat] = id;
+
+    renderPetugas();
+
+  }
+
+  function finishCall(id) {
+    const k = KELAS.find(x => x.id === id);
+
+    if (!k) return;
+
+    calledClasses.push({ ...k, time: getTime() });
+
+    activeCalls[k.tingkat] = null;
+
+    renderPetugas();
+
+  }
+
+  function renderPetugas() {
+    const allActive = Object.values(activeCalls).filter(Boolean).length;
+
+    document.getElementById('stat-total').textContent  = calledClasses.length;
+
+    document.getElementById('stat-remain').textContent = KELAS.length - calledClasses.length - allActive;
+
+
+    // Banner kelas yang sedang aktif
+    const banners = document.getElementById('active-banners');
+
+    banners.innerHTML = '';
+
+    [10, 11].forEach(t => {
+      if (!activeCalls[t]) return;
+
+      const k = KELAS.find(x => x.id === activeCalls[t]);
+
+      const b = document.createElement('div');
+
+      b.className = 'active-call-banner';
+
+      b.innerHTML = `
+        <div class="acb-dot"></div>
+        <div class="acb-text">
+          <div style="font-size:11px;
+opacity:.8">Sedang dipanggil — Kelas ${t}</div>
+          <b>Kelas ${k.label}</b>
+        </div>
+        <button class="finish-btn" onclick="finishCall('${k.id}')">
+          <i class="ti ti-check"></i> Selesai
+        </button>`;
+
+      banners.appendChild(b);
+
+    });
+
+
+    // Grid kelas per tingkat
+    const sec = document.getElementById('tingkat-sections');
+
+    sec.innerHTML = '';
+
+    [10, 11].forEach(t => {
+      const classes    = KELAS.filter(k => k.tingkat === t);
+
+      const isBlocked  = !!activeCalls[t];
+
+      const waitingCnt = classes.filter(k =>
+        !calledClasses.find(c => c.id === k.id) && activeCalls[t] !== k.id
+      ).length;
+
+
+      const badge = isBlocked
+        ? `<span class="tingkat-badge blocked"><i class="ti ti-lock" style="font-size:12px"></i> Menunggu kelas selesai</span>`
+        : `<span class="tingkat-badge"><i class="ti ti-users" style="font-size:12px"></i> Kelas ${t}</span>`;
+
+
+      const div = document.createElement('div');
+
+      div.className = 'tingkat-section';
+
+      div.innerHTML = `
+        <div class="tingkat-header">
+          ${badge}
+          <span class="tingkat-note">${waitingCnt} kelas menunggu</span>
+        </div>
+        <div class="class-grid" id="grid-${t}"></div>`;
+
+      sec.appendChild(div);
+
+
+      const grid = document.getElementById('grid-' + t);
+
+      classes.forEach(k => {
+        const isCalled      = !!calledClasses.find(c => c.id === k.id);
+
+        const isActive      = activeCalls[t] === k.id;
+
+        const isOtherActive = isBlocked && !isActive;
+
+
+        let cls = 'class-card';
+
+        if (isCalled)      cls += ' called';
+
+        else if (isOtherActive) cls += ' blocked-card';
+
+
+        let btnLabel = '<i class="ti ti-speakerphone"></i> Panggil';
+
+        if (isActive) btnLabel = '<i class="ti ti-volume"></i> Sedang dipanggil';
+
+        if (isCalled) btnLabel = '<i class="ti ti-circle-check"></i> Selesai';
+
+
+        const btnDisabled = isCalled || isOtherActive || isActive;
+
+
+        const card = document.createElement('div');
+
+        card.className = cls;
+
+        card.innerHTML = `
+          <div class="cn">${k.label}</div>
+          <div class="cs">Kelas ${k.tingkat}</div>
+          <button class="call-btn" ${btnDisabled ? 'disabled' : ''} onclick="callClass('${k.id}')">
+            ${btnLabel}
+          </button>`;
+
+        grid.appendChild(card);
+
+      });
+
+    });
+
+
+    // Daftar sudah dipanggil
+    const container = document.getElementById('called-container');
+
+    if (calledClasses.length === 0) {
+      container.innerHTML = `<div class="empty-st"><i class="ti ti-checkbox"></i>Belum ada kelas dipanggil</div>`;
+
+    } else {
+      const list = document.createElement('div');
+
+      list.className = 'called-list';
+
+      [...calledClasses].reverse().forEach(c => {
+        const item = document.createElement('div');
+
+        item.className = 'called-item';
+
+        item.innerHTML = `
+          <i class="ti ti-circle-check"></i>
+          <span class="ci-name">Kelas ${c.label}</span>
+          <span class="ci-time">${c.time}</span>`;
+
+        list.appendChild(item);
+
+      });
+
+      container.innerHTML = '';
+
+      container.appendChild(list);
+
+    }
+  }
+
+  // ============================================================
+  // SISWA
+  // ============================================================
+  function renderSiswa() {
+    if (!currentClass) return;
+
+    const k        = KELAS.find(x => x.id === currentClass);
+
+    const isCalled = !!calledClasses.find(c => c.id === currentClass);
+
+    const isActive = activeCalls[k.tingkat] === currentClass;
+
+
+    document.getElementById('sh-class-name').textContent = 'Kelas ' + k.label;
+
+
+    const nb = document.getElementById('notif-box');
+
+   if (isActive) {
+
+  // PLAY LAGU
+  lagu.play();
+
+  nb.className = 'notif-box called-active';
+
+  nb.innerHTML = `
+    <i class="ti ti-bell-ringing"></i>
+
+    <div class="nbc-title">
+      Giliran mengambil MBG
+    </div>
+
+    <div class="nbc-msg">
+      Kelas ${k.label} — Silakan ke aula masjid!
+    </div>
+
+    <div class="nbc-sub">
+      Makanan bergizi gratis siap diambil
+    </div>
+
+    <div class="nbc-badge">
+      <i class="ti ti-map-pin" style="font-size:12px"></i>
+      Aula Masjid
+    </div>
+  `;
+
+} else if (isCalled) {
+
+  // STOP LAGU
+  lagu.pause();
+  lagu.currentTime = 0;
+
+  nb.className = 'notif-box waiting';
+
+  nb.innerHTML = `
+    <i class="ti ti-circle-check"
+       style="font-size:36px;
+       color:var(--green);
+       display:block;
+       margin-bottom:8px"></i>
+
+    <p style="color:var(--green);
+       font-weight:500">
+
+       Sudah dipanggil
+    </p>
+
+    <p style="font-size:12px;
+       margin-top:4px">
+
+       Kelasmu sudah mendapat giliran hari ini
+    </p>
+  `;
+
+} else {
+
+  // STOP LAGU
+  lagu.pause();
+  lagu.currentTime = 0;
+
+  nb.className = 'notif-box waiting';
+
+  nb.innerHTML = `
+    <i class="ti ti-bell-ringing"></i>
+
+    <p>
+      Menunggu panggilan antrian MBG...
+    </p>
+
+    <p style="font-size:11px;
+       margin-top:4px">
+
+       Kamu akan diberitahu saat giliran kelasmu
+    </p>
+  `;
+}
+
+    // Riwayat
+    const all = [...calledClasses];
+
+    if (activeCalls[k.tingkat]) {
+      const ak = KELAS.find(x => x.id === activeCalls[k.tingkat]);
+
+      all.unshift({ ...ak, time: getTime(), isOngoing: true });
+
+    }
+
+    const hist = document.getElementById('siswa-history');
+
+    if (all.length === 0) {
+      hist.innerHTML = `<div class="empty-st" style="padding:12px 0"><i class="ti ti-history"></i>Belum ada panggilan</div>`;
+
+    } else {
+      const list = document.createElement('div');
+
+      list.className = 'history-list';
+
+      [...all].reverse().forEach(c => {
+        const isMine = c.id === currentClass;
+
+        const item   = document.createElement('div');
+
+        item.className = 'history-item' + (isMine ? ' mine' : '');
+
+        item.innerHTML = `
+          <i class="ti ti-bell-check"></i>
+          <span class="hi-name">Kelas ${c.label}${c.isOngoing ? '<span class="ongoing-badge">Sedang</span>' : ''}</span>
+          <span class="hi-time">${c.time}</span>`;
+
+        list.appendChild(item);
+
+      });
+
+      hist.innerHTML = '';
+
+      hist.appendChild(list);
+
+    }
+  }
+</script>
+</body>
+</html>
